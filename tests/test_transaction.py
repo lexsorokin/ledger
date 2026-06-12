@@ -104,3 +104,45 @@ def test_many():
 
     assert db["A100"].balance == 20
     assert len(db["A100"].transactions) == 20
+
+
+def test_transfer():
+    db = {
+        "A1": Account(account_id="A1", balance=30, transactions={}),
+        "A2": Account(account_id="A2", balance=10, transactions={}),
+    }
+    service = TransactionService(db=db)
+
+    tx_to, tx_from = service.transfer(account_from_id="A1", account_to_id="A2", amount=7)
+
+    assert tx_from.type == TransactionType.WITHDRAWAL
+    assert tx_to.type == TransactionType.DEPOSIT
+    assert tx_from.amount == 7
+    assert tx_to.amount == 7
+    assert db["A1"].balance == 23
+    assert db["A2"].balance == 17
+    assert len(db["A1"].transactions) == 1
+    assert len(db["A2"].transactions) == 1
+
+
+def test_transfer_many():
+    db = {
+        "A1": Account(account_id="A1", balance=20, transactions={}),
+        "A2": Account(account_id="A2", balance=0, transactions={}),
+    }
+    service = TransactionService(db=db)
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        list(
+            ex.map(
+                lambda _: service.transfer(
+                    account_from_id="A1", account_to_id="A2", amount=1
+                ),
+                range(10),
+            )
+        )
+
+    assert db["A1"].balance == 10
+    assert db["A2"].balance == 10
+    assert len(db["A1"].transactions) == 10
+    assert len(db["A2"].transactions) == 10
